@@ -45,10 +45,11 @@ export class Challenge {
   /** Returns 'passed' | 'retry' | 'silence'. */
   apply(v) {
     if (!v.heard) { this.silences++; return 'silence'; }
+    const accepted = this.todo ? !v.bad.includes(this.todo[0]) : v.pass;
     if (!this.todo) this.todo = v.bad.slice();
-    else if (v.pass) this.todo.shift();
+    else if (accepted) this.todo.shift(); // the preceding ayah is only a cue for the tracker
     if (!this.todo.length) { this.passed = 'recited'; return 'passed'; }
-    if (!v.pass) this.fails++;
+    if (!accepted) this.fails++;
     return 'retry';
   }
   get parentOffered() { return this.fails + this.silences >= this.max; }

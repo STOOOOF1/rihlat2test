@@ -1,6 +1,7 @@
 // Fetches the Tilawa lite model into recite-cache/ (git-ignored) and checks it against the hash pinned in @tilawa/core.
 import fs from 'fs';
 import { createHash } from 'crypto';
+import { pathToFileURL } from 'url';
 import { MODEL_REGISTRY } from '@tilawa/core';
 
 const URL_ = 'https://github.com/yazinsai/tilawa/releases/download/models-v2/tilawa-v2-lite-c16-l128-int8-1.onnx';
@@ -9,8 +10,8 @@ const want = MODEL_REGISTRY.tiers.find((t) => t.tier === 'lite').sha256;
 if (!/^[0-9a-f]{64}$/.test(want || '')) throw new Error('no pinned sha256 for the lite model');
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
-if (fs.existsSync(OUT) && sha(fs.readFileSync(OUT)) === want) console.log('model already present');
-else {
+export async function fetchReciteModel() {
+  if (fs.existsSync(OUT) && sha(fs.readFileSync(OUT)) === want) return;
   const r = await fetch(URL_);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const b = Buffer.from(await r.arrayBuffer());
@@ -19,3 +20,5 @@ else {
   fs.writeFileSync(OUT, b);
   console.log('model ok', b.length);
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await fetchReciteModel();

@@ -2,6 +2,7 @@
 // Usage: node tools/build-recite.mjs [--serve]
 import fs from 'fs';
 import { createHash } from 'crypto';
+import { pathToFileURL } from 'url';
 import * as esbuild from 'esbuild';
 import { MODEL_REGISTRY } from '@tilawa/core';
 
@@ -19,19 +20,19 @@ export function filterReference(ref) {
   return { ...ref, ayahs };
 }
 
-export async function buildRecite() {
+export async function buildRecite(out = OUT) {
   const ref = JSON.parse(fs.readFileSync('node_modules/@tilawa/core/assets/ref-v3.json', 'utf8'));
   const small = JSON.stringify(filterReference(ref));
   const model = fs.readFileSync('recite-cache/model.onnx');
   if (createHash('sha256').update(model).digest('hex') !== tier.sha256) throw new Error('model sha256 mismatch: run tools/fetch-recite-model.mjs');
-  fs.rmSync(OUT, { recursive: true, force: true });
-  fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(OUT + '/ref.json', small);
-  fs.writeFileSync(OUT + '/model.onnx', model);
-  for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) fs.copyFileSync('node_modules/onnxruntime-web/dist/' + f, OUT + '/' + f);
-  fs.copyFileSync('tools/recite-test.html', OUT + '/recite-test.html');
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(out + '/ref.json', small);
+  fs.writeFileSync(out + '/model.onnx', model);
+  fs.copyFileSync('src/recite/mic-worklet.js', out + '/mic-worklet.js');
+  for (const f of ['LICENSE', 'NOTICE.md']) fs.copyFileSync('node_modules/@tilawa/core/' + f, out + '/' + f);
+  for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) fs.copyFileSync('node_modules/onnxruntime-web/dist/' + f, out + '/' + f);
   await esbuild.build({
-    entryPoints: { engine: 'src/recite/engine.js' }, bundle: true, format: 'esm', outdir: OUT, minify: true,
+    entryPoints: { engine: 'src/recite/engine.js' }, bundle: true, format: 'esm', outdir: out, minify: true,
     charset: 'utf8', target: ['es2022'], logLevel: 'info',
     // CPU-only runtime (14 MB) instead of the WebGPU one (26 MB): Tilawa runs on WASM by default anyway.
     alias: { 'onnxruntime-web/all': 'onnxruntime-web/wasm' },
@@ -39,8 +40,9 @@ export async function buildRecite() {
   console.log('reference', small.length, 'chars');
 }
 
-if (process.argv[1]?.endsWith('build-recite.mjs')) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await buildRecite();
+  fs.copyFileSync('tools/recite-test.html', OUT + '/recite-test.html');
   if (process.argv.includes('--serve')) {
     const ctx = await esbuild.context({});
     await ctx.serve({ servedir: OUT, port: 5174, host: '127.0.0.1' });

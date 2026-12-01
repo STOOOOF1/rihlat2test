@@ -2,6 +2,7 @@
 import { MODEL_REGISTRY } from '@tilawa/core';
 import { createTilawa, loadWebModel, cacheStorage, prepareMicrophone } from '@tilawa/core/web';
 import { Take, Challenge } from './judge.js';
+import { listenToMicrophone } from './microphone.js';
 export { prepareMicrophone, Challenge, Take };
 
 /** base: folder URL holding model.onnx, ref.json and the WASM files. */
@@ -15,18 +16,24 @@ export async function createReciter(base, { signal, onProgress = () => {} } = {}
   const key = `${tier.id}@${tier.version}/${tier.manifest.file}`;
   const store = cacheStorage('rihlat-recite');
   let bytes = await store.get(key).catch(() => null);
-  if (!bytes || bytes.length !== tier.bytes) {
+  if (!bytes || bytes.length !== tier.bytes || await sha256(bytes) !== tier.sha256) {
     bytes = await download(base + 'model.onnx', tier, signal, onProgress);
     await store.put(key, bytes).catch(() => {}); // a full disk must not block the child
   }
-  signal?.throwIfAborted();
+  if (signal?.aborted) throw signal.reason;
   onProgress(1);
   const model = await loadWebModel({
     tier: 'lite', registry: MODEL_REGISTRY, providers: ['wasm'], threads: 1, wasmPaths: base,
     storage: { get: async (k) => (k === key ? bytes : null), put: async () => {}, delete: async () => {}, keys: async () => [key] },
   });
   bytes = null;
-  const tilawa = await createTilawa({ reference: ref, model, signal });
+  let tilawa;
+  try {
+    tilawa = await createTilawa({ reference: ref, model, signal });
+  } catch (error) {
+    await model.backend.release().catch(console.error);
+    throw error;
+  }
   const words = (s) => ref.ayahs.filter((a) => a.s === s).map((a) => a.w);
   return {
     words,
@@ -40,7 +47,7 @@ export async function createReciter(base, { signal, onProgress = () => {} } = {}
       s.subscribe((e) => { take.push(e); onEvent(e); });
       return s;
     },
-    listen: (s, o) => tilawa.listen(s, o),
+    listen: (s, o) => listenToMicrophone(s, base + 'mic-worklet.js', o),
     async dispose() { await tilawa.dispose(); await model.backend.release(); },
   };
 }
@@ -57,7 +64,11 @@ async function download(url, tier, signal, onProgress) {
     out.set(value, n); n += value.length; onProgress(n / out.length);
   }
   if (n !== out.length) throw new Error('model truncated');
-  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', out))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  if (h !== tier.sha256) throw new Error('model checksum mismatch');
+  if (await sha256(out) !== tier.sha256) throw new Error('model checksum mismatch');
   return out;
+}
+
+async function sha256(bytes) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

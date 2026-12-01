@@ -40,6 +40,12 @@ test('challenge: parent after two tries', () => {
   c.apply({ heard: true, pass: false, bad: [2] }); assert.equal(c.parentOffered, false);
   c.apply({ heard: true, pass: false, bad: [2] }); assert.equal(c.parentOffered, true);
 });
+test('challenge: a context ayah does not reject a successful retry of the target ayah', () => {
+  const c = new Challenge(112, END);
+  c.apply({ heard: true, pass: false, bad: [2] });
+  assert.deepEqual([c.next().from, c.next().to], [1, 2]);
+  assert.equal(c.apply({ heard: true, pass: false, bad: [1] }), 'passed');
+});
 test('challenge: a child the model cannot hear is never stuck', () => {
   const c = new Challenge(112, END);
   c.apply({ heard: false }); assert.equal(c.apply({ heard: false }), 'silence');

@@ -35,6 +35,7 @@
 #hudbtns{display:flex;gap:6px;pointer-events:auto}
 #hudbtns button{width:44px;height:44px;border-radius:14px;font-size:20px;background:rgba(8,20,48,.75);border:1.5px solid rgba(233,185,73,.6);transition:transform .12s,background .2s}
 #hudbtns button:hover{background:rgba(30,60,120,.9);transform:translateY(-2px)}
+#hudbtns [aria-pressed="true"]{background:#195e65;color:#fff5cd;border-color:#fff5cd}
 #stagebar{position:absolute;top:98px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;pointer-events:auto;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
 #stagename{font-weight:900;font-size:14px;padding:5px 14px;border-radius:99px;background:linear-gradient(90deg,#b8862a,#e9b949);color:#3a2600}
 .chip{font-weight:900;font-size:15px;padding:5px 14px;border-radius:99px;background:rgba(8,20,48,.85);border:1.5px solid var(--gold);color:var(--gold2)}
@@ -65,6 +66,7 @@
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(233,185,73,.85);box-shadow:0 0 14px rgba(255,210,100,.8)}
 #touch button{position:absolute;pointer-events:auto;border-radius:50%;font-weight:900;background:rgba(8,20,48,.6);border:2px solid rgba(233,185,73,.8);font-size:22px;touch-action:none}
 #tb-jump{right:22px;bottom:104px;width:74px;height:74px}
+#tb-down{right:106px;bottom:124px;width:62px;height:62px}
 #tb-act{right:106px;bottom:40px;width:74px;height:74px;background:rgba(233,185,73,.85)!important;color:#3a2600!important}
 #tb-run{right:22px;bottom:22px;width:62px;height:62px}
 #tb-run.on{background:rgba(25,165,155,.85)!important}
@@ -110,6 +112,29 @@
 .ghost:hover{background:rgba(255,255,255,.18)}
 .ghost.danger{border-color:rgba(255,140,140,.6);color:#ffd0d0!important}
 .hint{text-align:center;font-weight:700;opacity:.9;margin:0 0 12px;font-size:clamp(14px,1.9vw,17px)}
+
+.recite-dialog{width:min(620px,calc(100% - 28px));max-height:calc(100% - 28px);box-sizing:border-box;padding:clamp(16px,4vw,28px);color:var(--txt);font:400 16px/1.65 Cairo,Tahoma,sans-serif}
+.recite-dialog::backdrop{background:rgba(4,10,26,.8)}
+.recite-dialog h2{margin:0}
+.recite-dialog button,.recite-dialog select,#bootrecite{font-family:inherit;color:inherit;cursor:pointer}
+.recite-dialog button:disabled{opacity:.55;cursor:default}
+.recite-dialog :focus-visible,#bootrecite:focus-visible,#bootprayer:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.recite-field{display:flex;align-items:center;gap:12px;font-weight:700}
+.recite-field select{padding:7px 12px;border:1px solid var(--gold);border-radius:10px;background:var(--navy);font-size:1rem}
+.recite-level{margin-top:14px;flex-wrap:wrap}
+.recite-level[hidden]{display:none}
+.recite-level meter{width:min(180px,100%);height:18px}
+.recite-matched{margin:5px 0 0;color:#a0f1c1;font-size:.9rem}
+.recite-review{margin-top:14px;padding:10px 14px;background:#132b57;border-inline-start:3px solid var(--gold);border-radius:10px}
+.recite-review h3{font-size:.95rem;margin:0}
+.recite-review .recite-text{margin-bottom:0}
+.recite-dialog details{margin-top:14px}
+.recite-dialog summary{cursor:pointer}
+.recite-text{font:400 clamp(23px,4vw,30px)/1.9 Amiri,serif;color:var(--gold2);margin:8px 0}
+.recite-status{min-height:1.7em;color:var(--gold2);font-weight:700;margin:14px 0 0}
+.recite-dialog footer{margin-top:18px;font-size:.8rem;color:#dddbd4}
+.recite-dialog footer a{color:var(--gold2)}
+#bootrecite,#bootprayer{margin-top:14px;color:inherit;cursor:pointer}
 .seq{display:flex;flex-direction:column;gap:7px;min-height:20px;margin-bottom:12px}
 .seq .it{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:14px;background:rgba(30,150,90,.4);border:2px solid var(--good);font-weight:700;font-size:clamp(15px,2vw,19px);animation:rise .25s}
 .seq .it b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--good);color:#06301a;flex:0 0 auto}
@@ -198,6 +223,7 @@
   #progress{padding:6px 8px}
   .chipc{width:19px;height:19px;font-size:10px}
   .plabel{display:none}
+  #hudbtns{flex-wrap:wrap;justify-content:flex-end}
   #hudbtns button{width:38px;height:38px;font-size:17px}
   #stagebar{top:88px}
   #nav{top:132px}

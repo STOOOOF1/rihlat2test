@@ -80,6 +80,9 @@ export class SalahStage extends Stage {
     await this.order('خطوات الوضوء', T.salah.wudu[this.diff]);
     this.fx.burst(new THREE.Vector3(this.player.pos.x, this.player.pos.y + 1.2, this.player.pos.z), BLUE, 40, 3, 1.2, 0.3, 2);
     this.ui.toast('توضّأتَ! «الطُّهور شطر الإيمان»', 'good');
+    this.objective('القراءة في الصلاة', 'تدرّب على قراءة الفاتحة وسورة قصيرة');
+    await this.guard(this.ui.openRecitation({ prayer: true }));
+    await this.say(T.salah.afterReading);
     await this.say(T.salah.timesIntro);
 
     const prayers = T.salah.prayers;

@@ -7,6 +7,8 @@ const ACTIONS = {
   map: ['KeyM'],
   pause: ['Escape', 'KeyP'],
   journal: ['KeyJ'],
+  fly: ['KeyF'],
+  descend: ['KeyC'],
 };
 
 export class Input {
@@ -15,6 +17,8 @@ export class Input {
     this.keys = new Set();
     this.pressed = new Set();
     this.virtual = new Set();
+    this.held = new Set();
+    this.padHeld = new Set();
     this.moveX = 0; this.moveY = 0; this.lookX = 0; this.lookY = 0; this.zoom = 0;
     this.sprint = false; this.sprintToggle = false;
     this.lastLook = -10; this.time = 0;
@@ -33,7 +37,11 @@ export class Input {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => { this.keys.clear(); this.mouseDown = false; this.joy.id = null; this.look.id = null; });
+    window.addEventListener('blur', () => {
+      this.keys.clear(); this.pressed.clear(); this.virtual.clear(); this.held.clear();
+      if (this.joy.id !== null) this.onJoy?.(false);
+      this.joy.id = null; this.joy.x = 0; this.joy.y = 0; this.look.id = null; this.mouseDown = false;
+    });
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => {
@@ -77,6 +85,10 @@ export class Input {
 
   press(action) { this.virtual.add(action); }
 
+  isHeld(action) {
+    return this.held.has(action) || this.padHeld.has(action) || ACTIONS[action]?.some((key) => this.keys.has(key));
+  }
+
   /** Was this action triggered this frame? */
   take(action) {
     if (this.virtual.has(action)) return true;
@@ -94,6 +106,7 @@ export class Input {
     this.sprint = k.has('ShiftLeft') || k.has('ShiftRight') || this.sprintToggle || Math.hypot(this.joy.x, this.joy.y) > 0.93;
     // gamepad
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    this.padHeld.clear();
     for (const p of pads) {
       if (!p) continue;
       const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
@@ -102,10 +115,12 @@ export class Input {
       if (rx || ry) { this.lookX += rx * dt * 2.4; this.lookY += ry * dt * 1.6; this.lastLook = this.time; }
       const bt = (i) => p.buttons[i] && p.buttons[i].pressed;
       this._pad = this._pad || {};
-      for (const [i, act] of [[0, 'jump'], [2, 'interact'], [1, 'interact'], [9, 'pause'], [3, 'map']]) {
+      for (const [i, act] of [[0, 'jump'], [2, 'interact'], [1, 'interact'], [9, 'pause'], [3, 'map'], [10, 'fly']]) {
         if (bt(i) && !this._pad[i]) this.virtual.add(act);
         this._pad[i] = bt(i);
       }
+      if (bt(0)) this.padHeld.add('jump');
+      if (bt(4)) this.padHeld.add('descend');
       if (bt(7) || bt(5)) this.sprint = true;
       break;
     }

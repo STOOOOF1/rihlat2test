@@ -2,6 +2,7 @@ import { toAr, shuffle } from '../core/utils.js';
 import { STAGE_ORDER, STAGE_INFO, LEARNED, PEARLS, T } from '../game/content.js';
 import { worldToMap } from '../world/terrain.js';
 import { STAGE_SITES } from '../world/layout.js';
+import { openRecitation } from '../recite/dialog.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,6 +29,7 @@ const TEMPLATE = `
       <button data-act="map" title="الخريطة (M)">🗺️</button>
       <button data-act="journal" title="كتاب المعرفة (J)">📖</button>
       <button data-act="sound" title="الصوت">🔊</button>
+      <button class="hide" data-act="fly" title="الطيران (F)" aria-label="الطيران" aria-pressed="false">🪽</button>
     </div>
   </div>
   <div id="stagebar" class="hide"><span id="stagename"></span><span id="counter" class="chip hide"></span><span id="timer" class="chip hide"></span><button id="quitstage">خروج من التحدّي ✕</button></div>
@@ -38,7 +40,7 @@ const TEMPLATE = `
   <div id="toasts"></div>
   <div id="touch" class="hide">
     <div id="joy"><i></i></div>
-    <button id="tb-jump">⤒</button><button id="tb-act">✋</button><button id="tb-run">⚡</button>
+    <button id="tb-jump" aria-label="القفز">⤒</button><button id="tb-down" class="hide" aria-label="النزول">↓</button><button id="tb-act">✋</button><button id="tb-run">⚡</button>
   </div>
 </div>
 <div id="bannerwrap"></div>
@@ -67,7 +69,27 @@ export class UI {
     $('#quitstage').addEventListener('click', () => this.g.quitStage());
     $('#prompt').addEventListener('click', () => this.g.input.press('interact'));
     const tb = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
-    tb('#tb-jump', () => this.g.input.press('jump'));
+    const hold = (id, action) => {
+      const button = $(id);
+      let pointer = null;
+      button.addEventListener('pointerdown', (e) => {
+        if (pointer !== null) return;
+        e.preventDefault();
+        pointer = e.pointerId;
+        button.setPointerCapture(pointer);
+        this.g.input.held.add(action);
+        this.g.input.press(action);
+      });
+      const release = (e) => {
+        if (pointer !== e.pointerId) return;
+        pointer = null;
+        this.g.input.held.delete(action);
+      };
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(event, release);
+      window.addEventListener('blur', () => { pointer = null; });
+    };
+    hold('#tb-jump', 'jump');
+    hold('#tb-down', 'descend');
     tb('#tb-act', () => this.g.input.press('interact'));
     tb('#tb-run', () => { this.g.input.sprintToggle = !this.g.input.sprintToggle; $('#tb-run').classList.toggle('on', this.g.input.sprintToggle); });
     window.addEventListener('keydown', (e) => {
@@ -87,6 +109,19 @@ export class UI {
   // ───────────── HUD ─────────────
   showHud(on) { this.hud.classList.toggle('hide', !on); }
   setTouch() { this.hud.classList.add('touch'); $('#touch').classList.remove('hide'); }
+  setFlight(available, flying) {
+    const state = available ? (flying ? 'flying' : 'ground') : 'hidden';
+    if (this.flightState === state) return;
+    this.flightState = state;
+    const button = $('[data-act="fly"]', this.hud), up = $('#tb-jump');
+    button.classList.toggle('hide', !available);
+    button.setAttribute('aria-pressed', String(flying));
+    button.title = flying ? 'الهبوط (F)' : 'الطيران (F)';
+    button.textContent = flying ? '↓' : '🪽';
+    up.textContent = flying ? '↑' : '⤒';
+    up.setAttribute('aria-label', flying ? 'الصعود' : 'القفز');
+    $('#tb-down').classList.toggle('hide', !flying);
+  }
   joy(on, x, y, dx, dy) {
     const j = $('#joy');
     j.style.display = on ? 'block' : 'none';
@@ -196,6 +231,7 @@ export class UI {
     this._close();
   }
   closeAll() {
+    this.recitation?.close();
     clearInterval(this._tw);
     this.wrap.classList.add('hide'); this.panel.innerHTML = '';
     this.dialogEl.classList.add('hide');
@@ -358,6 +394,19 @@ export class UI {
   }
 
   // ───────────── menus ─────────────
+  openRecitation(options) {
+    if (this.recitation) return this.recitationDone;
+    this.g.audio.setEnabled(false);
+    this.recitationDone = new Promise((resolve) => {
+      this.recitation = openRecitation(() => {
+        this.recitation = null;
+        this.g.audio.setEnabled(this.g.save.sound);
+        resolve();
+      }, options);
+    });
+    return this.recitationDone;
+  }
+
   mainMenu() {
     return new Promise((resolve) => {
       const s = this.g.save, has = Object.keys(s.stars).length > 0 || s.seenIntro;
@@ -368,7 +417,7 @@ export class UI {
         <div class="field"><label>مستوى الصعوبة</label><div class="seg" id="pdiff">
           <button data-v="0">مبتدئ<small>٥ – ٧ سنوات</small></button><button data-v="1">متوسط<small>٨ – ١٠ سنوات</small></button><button data-v="2">متقدّم<small>١١ سنة فأكثر</small></button></div></div>
         <button class="primary big" id="mstart">${has ? 'متابعة الرحلة ◀' : 'ابدأ الرحلة ◀'}</button>
-        <div class="mrow"><button class="ghost" id="mhow">كيف ألعب؟</button><button class="ghost" id="mset">الإعدادات</button>${has ? '<button class="ghost danger" id="mreset">بداية جديدة</button>' : ''}</div>`, 'menu');
+        <div class="mrow"><button class="ghost" id="mrecite">ركن التسميع</button><button class="ghost" id="mhow">كيف ألعب؟</button><button class="ghost" id="mset">الإعدادات</button>${has ? '<button class="ghost danger" id="mreset">بداية جديدة</button>' : ''}</div>`, 'menu');
       let kind = s.kind || 'boy', diff = s.diff ?? 0;
       const seg = (id, get, set) => {
         const box = $(id, p);
@@ -380,6 +429,7 @@ export class UI {
       seg('#pdiff', () => diff, (v) => (diff = +v));
       const out = (fresh) => { const name = $('#pname', p).value.trim().slice(0, 16); this.hidePanel(); resolve({ name, kind, diff, fresh }); };
       $('#mstart', p).onclick = () => out(false);
+      $('#mrecite', p).onclick = () => this.openRecitation();
       $('#mhow', p).onclick = async () => { const keep = { name: $('#pname', p).value }; await this.howTo(); s.name = keep.name; resolve(await this.mainMenu()); };
       $('#mset', p).onclick = async () => { s.name = $('#pname', p).value; s.kind = kind; s.diff = diff; await this.settings(); resolve(await this.mainMenu()); };
       const rs = $('#mreset', p);
@@ -403,6 +453,7 @@ export class UI {
       <li>اقفز بـ <kbd>المسافة</kbd>، وتفاعل بـ <kbd>E</kbd>.</li>
       <li>اسحب الفأرة لتدير الكاميرا، وقرّب أو أبعد بالعجلة.</li>
       <li>على الهاتف: عصا التحكم يسار الشاشة، واسحب يمينها لتدير الكاميرا.</li>
+      <li>أثناء التجوّل، اضغط <kbd>F</kbd> أو زر 🪽 للطيران. اصعد بـ <kbd>المسافة</kbd> وانزل بـ <kbd>C</kbd>، أو اضغط باستمرار على ↑ و↓ باللمس. اضغط زر الطيران مرة أخرى للهبوط.</li>
       <li>اتبع الفانوس «سِراج» والسهم الذهبي إلى عمود النور، ثم ابدأ التحدّي.</li>
       <li>أكمل كل ركنٍ لتضيء عموده في ساحة الأركان، واجمع ⭐ النجوم و💎 لآلئ المعرفة.</li>
       <li>الخريطة <kbd>M</kbd> • كتاب المعرفة <kbd>J</kbd> • القائمة <kbd>Esc</kbd></li></ul>`);
@@ -436,10 +487,15 @@ export class UI {
       <button class="primary" data-a="resume">متابعة اللعب ◀</button>
       <button class="ghost" data-a="map">🗺️ الخريطة والمراحل</button>
       <button class="ghost" data-a="journal">📖 كتاب المعرفة</button>
+      <button class="ghost" data-a="recite">ركن التسميع</button>
       <button class="ghost" data-a="settings">⚙️ الإعدادات</button>
       <button class="ghost" data-a="how">❔ كيف ألعب؟</button>
       <button class="ghost danger" data-a="menu">الخروج إلى القائمة الرئيسية</button></div>`, 'menu');
-    this.panel.querySelector('.menulist').onclick = (e) => { const b = e.target.closest('button'); if (b) this._fin(b.dataset.a); };
+    this.panel.querySelector('.menulist').onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b?.dataset.a === 'recite') this.openRecitation();
+      else if (b) this._fin(b.dataset.a);
+    };
     return pr;
   }
 

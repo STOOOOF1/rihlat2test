@@ -2,6 +2,8 @@
 // so that index.html works by double-click (no server needed).
 import * as esbuild from 'esbuild';
 import fs from 'fs';
+import { buildRecite } from './tools/build-recite.mjs';
+import { fetchReciteModel } from './tools/fetch-recite-model.mjs';
 
 const serve = process.argv.includes('--serve');
 
@@ -18,6 +20,9 @@ const opts = {
   logLevel: 'info',
 };
 
+await fetchReciteModel();
+await buildRecite('dist/recite');
+
 if (serve) {
   const ctx = await esbuild.context(opts);
   await ctx.watch();
@@ -30,4 +35,5 @@ if (serve) {
   fs.mkdirSync('public/dist', { recursive: true });
   fs.copyFileSync('index.html', 'public/index.html');
   for (const f of ['game.js', 'game.css']) fs.copyFileSync('dist/' + f, 'public/dist/' + f);
+  fs.cpSync('dist/recite', 'public/dist/recite', { recursive: true });
 }

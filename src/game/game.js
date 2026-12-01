@@ -64,7 +64,7 @@ export class Game {
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     } catch (e) {
-      txt.textContent = 'عذرًا، هذا المتصفح لا يدعم الرسوم ثلاثية الأبعاد (WebGL).';
+      document.getElementById('bootrecite').hidden = false;
       throw e;
     }
     const r = this.renderer;
@@ -258,6 +258,7 @@ export class Game {
 
   async showMenu() {
     this.mode = 'menu';
+    this.player.setFlying(false);
     this.ui.showHud(false);
     this.ui.setObjective(''); this.ui.setPrompt(null); this.ui.setNav(null);
     this.sky.speed = 0.06;
@@ -307,6 +308,14 @@ export class Game {
     if (a === 'pause') this.openPause();
     else if (a === 'map') this.openMap();
     else if (a === 'journal') this.ui.journal();
+    else if (a === 'fly') this.toggleFlight();
+  }
+  toggleFlight() {
+    if (this.mode !== 'free' || this.cine || this.ui.busy || this.player.frozen) return;
+    this.player.setFlying(!this.player.flying);
+    if (this.player.flying) this.ui.toast(this.input.isTouch
+      ? 'وضع الطيران: اضغط باستمرار على ↑ للصعود أو ↓ للنزول.'
+      : 'وضع الطيران: المسافة للصعود، و C للنزول، و F للهبوط.');
   }
   async openPause() {
     const r = await this.ui.pause();
@@ -339,6 +348,7 @@ export class Game {
   }
   async travel(id) {
     this.mode = 'cutscene';
+    this.player.setFlying(false);
     this.audio.sfx.whoosh();
     await this.ui.fade(true, 0.4);
     if (id === 'plaza') this.player.teleport(0, 30, Math.PI);
@@ -353,6 +363,7 @@ export class Game {
     const info = STAGE_INFO[id];
     const S = new STAGES[id](this, id);
     this.stage = S; this.mode = 'stage';
+    this.player.setFlying(false);
     this.navTarget = null;
     this.ui.setPrompt(null);
     this.audio.sfx.whoosh();
@@ -549,13 +560,16 @@ export class Game {
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
     const dt = Math.min(0.05, Math.max(0.0001, (now - this.last) / 1000));
-    this.last = now; this.t += dt; this.frameN++;
+    this.last = now;
+    if (this.ui.recitation) { this.input.endFrame(); return; }
+    this.t += dt; this.frameN++;
     const t = this.t, ui = this.ui, input = this.input;
     this.resize();
     input.frame(dt);
     fxTime.value = t; windTime.value = t;
 
     const canMove = (this.mode === 'free' || this.mode === 'stage') && !this.cine && !ui.busy;
+    if (canMove && input.take('fly')) this.toggleFlight();
     if (this.mode !== 'menu') this.player.update(dt, input, canMove);
     else this.player.syncVisual(dt);
 
@@ -569,6 +583,7 @@ export class Game {
     for (const id in this.siteMarkers) { const g = this.siteMarkers[id]; if (g.visible) g.userData.m.userData.update(t); }
 
     if (this.mode === 'free') this.updateFree();
+    ui.setFlight(this.mode === 'free', this.player.flying);
     if ((this.mode === 'free' || this.mode === 'stage') && !ui.busy && !this.cine) {
       if (input.take('pause')) this.openPause();
       else if (input.take('map')) this.openMap();
@@ -591,7 +606,7 @@ export class Game {
 
     this.updateNav();
     if (this.mode !== 'menu' && this.frameN % 4 === 0) ui.drawMinimap();
-    if (this.mode === 'free') {
+    if (this.mode === 'free' && this.player.onGround) {
       this.saveT += dt;
       if (this.saveT > 6) { this.saveT = 0; const p = this.player.pos; this.save.pos = { x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +this.player.yaw.toFixed(2) }; this.persist(); }
     }
